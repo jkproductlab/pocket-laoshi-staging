@@ -20,6 +20,12 @@ jobs:
           ref: 63b1dee333d840b55847d9ae2bdaaea3e401dd01
           path: candidate
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: adeb525a0b6709a7f8721f1426bb907cfd627f0c
+          path: singapore
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -27,6 +33,11 @@ jobs:
         run: |
           cd candidate
           test "$(git rev-parse HEAD)" = "63b1dee333d840b55847d9ae2bdaaea3e401dd01"
+          node --test tests/*.test.mjs
+      - name: Verify Singapore candidate
+        run: |
+          cd singapore
+          test "$(git rev-parse HEAD)" = "adeb525a0b6709a7f8721f1426bb907cfd627f0c"
           node --test tests/*.test.mjs
       - name: Prepare isolated Thai preview
         run: |
@@ -53,6 +64,28 @@ jobs:
           for p in Path('site').rglob('*.mjs'):
               assert 'pocket-laoshi-th-v2-' not in p.read_text()
               assert 'pocket-laoshi-th-preview-language' not in p.read_text()
+          PY
+          find site -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+      - name: Add isolated Singapore preview without changing Thai assets
+        run: |
+          mkdir -p site/sg/preview site/sg/drafts
+          cp singapore/sg/preview/{index.html,preview.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/sg/preview/
+          cp singapore/sg/drafts/{whole-algebra-rate,fractions-percentage-ratio,measurement-geometry,statistics}.json site/sg/drafts/
+          cp singapore/shared/{engine,sg-profile,sg-diagram,sg-formats,sg-papers,sg-session}.mjs site/shared/
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          for p in [*Path('site/sg/preview').glob('*.mjs'), Path('site/sg/preview/sw.js'), *Path('site/shared').glob('sg-*.mjs')]:
+              s=p.read_text().replace('pocket-laoshi-sg-v2-preview-', 'pocket-laoshi-staging-sg-v2-preview-').replace('pl-preview-sg-v2-', 'pl-staging-preview-sg-v2-')
+              p.write_text(s)
+              assert 'pocket-laoshi-sg-v2-preview-' not in s
+              assert 'pl-preview-sg-v2-' not in s
+          p=Path('site/sg/preview/index.html')
+          p.write_text(p.read_text().replace('</header>','<small style="display:block;margin-top:8px">STAGING · TEST DATA ONLY · NOT FOR STUDENT USE</small></header>',1))
+          p=Path('site/sg/preview/manifest.json')
+          m=json.loads(p.read_text()); m['name']='Pocket LaoShi SG — Staging'; m['short_name']='LaoShi SG QA'; p.write_text(json.dumps(m))
+          p=Path('site/index.html')
+          p.write_text(p.read_text().replace('</html>','<p><a href="sg/preview/">Singapore V0.2 practice and two-paper examination</a></p><p>Singapore candidate: adeb525a0b6709a7f8721f1426bb907cfd627f0c</p></html>'))
           PY
           find site -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
       - uses: actions/upload-pages-artifact@v3
