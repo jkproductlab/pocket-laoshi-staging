@@ -1,0 +1,70 @@
+name: Build isolated Pocket LaoShi staging
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pocket-laoshi-staging-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 63b1dee333d840b55847d9ae2bdaaea3e401dd01
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify original candidate
+        run: |
+          cd candidate
+          test "$(git rev-parse HEAD)" = "63b1dee333d840b55847d9ae2bdaaea3e401dd01"
+          node --test tests/*.test.mjs
+      - name: Prepare isolated Thai preview
+        run: |
+          mkdir -p site/th/preview site/th/drafts site/shared
+          cp candidate/th/preview/{index.html,nt.html,preview.mjs,nt.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/th/preview/
+          cp candidate/th/drafts/{numbers-operations,fractions-patterns,measurement,geometry-symmetry,pictograms-tables}.json site/th/drafts/
+          cp candidate/shared/thai-{profile,practice,nt,nt-session,nt-rubric,diagram}.mjs site/shared/
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          for p in Path('site').rglob('*'):
+              if p.suffix in ('.mjs','.js'):
+                  s=p.read_text()
+                  s=s.replace('pocket-laoshi-th-v2-', 'pocket-laoshi-staging-th-v2-').replace('pocket-laoshi-th-preview-language','pocket-laoshi-staging-th-preview-language').replace('laoshi-preview-th-v2-', 'laoshi-staging-preview-th-v2-')
+                  p.write_text(s)
+          for name in ('index.html','nt.html'):
+              p=Path('site/th/preview')/name
+              p.write_text(p.read_text().replace('</header>','<small style="display:block;margin-top:8px">STAGING · TEST DATA ONLY · NOT FOR STUDENT USE</small></header>',1))
+          p=Path('site/th/preview/manifest.json')
+          m=json.loads(p.read_text()); m['name']='Pocket LaoShi TH — Staging'; m['short_name']='LaoShi TH QA'; p.write_text(json.dumps(m))
+          Path('site/index.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Pocket LaoShi staging</title><h1>Pocket LaoShi — QA staging</h1><p>Draft educational content only. Do not enter personal student information.</p><p><a href="th/preview/">Thai V0.2 practice and NT assessment</a></p><p>Candidate: 63b1dee333d840b55847d9ae2bdaaea3e401dd01</p></html>')
+          Path('site/.nojekyll').touch()
+          Path('site/robots.txt').write_text('User-agent: *\nDisallow: /\n')
+          for p in Path('site').rglob('*.mjs'):
+              assert 'pocket-laoshi-th-v2-' not in p.read_text()
+              assert 'pocket-laoshi-th-preview-language' not in p.read_text()
+          PY
+          find site -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy staging only
+        id: deployment
+        uses: actions/deploy-pages@v4
