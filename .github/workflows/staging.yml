@@ -44,6 +44,18 @@ jobs:
           ref: 8a57bddc4ca35b6f4e04e48b055b75fcea2c4ff6
           path: singapore-academic
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 2a265ac58c95932f2a57ef50c6145bd471b04e73
+          path: sg-v030
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 9fb0eaf004ee3d57a35e15cff85c0e1760b4d1fa
+          path: th-v030
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -170,6 +182,45 @@ jobs:
           PY
           sha256sum -c preserved-assets.sha256
           find site/v022 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+      - name: Verify and add isolated V0.3 adaptive previews
+        run: |
+          (cd sg-v030 && test "$(git rev-parse HEAD)" = "2a265ac58c95932f2a57ef50c6145bd471b04e73" && node --test tests/*.test.mjs)
+          (cd th-v030 && test "$(git rev-parse HEAD)" = "9fb0eaf004ee3d57a35e15cff85c0e1760b4d1fa" && node --test tests/*.test.mjs)
+          find site/sg site/th site/shared site/v021 site/v022 -type f -print0 | sort -z | xargs -0 sha256sum > preserved-v030.sha256
+          mkdir -p site/v030/{sg/preview,sg/drafts,th/preview,th/drafts,shared}
+          cp sg-v030/sg/preview/{index.html,preview.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v030/sg/preview/
+          cp sg-v030/sg/drafts/{whole-algebra-rate,fractions-percentage-ratio,measurement-geometry,statistics}.json site/v030/sg/drafts/
+          cp sg-v030/shared/{engine,sg-profile,sg-diagram,sg-formats,sg-papers,sg-session}.mjs site/v030/shared/
+          cp th-v030/th/preview/{index.html,nt.html,preview.mjs,nt.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v030/th/preview/
+          cp th-v030/th/drafts/{numbers-operations,fractions-patterns,measurement,geometry-symmetry,pictograms-tables}.json site/v030/th/drafts/
+          cp th-v030/shared/thai-{profile,practice,nt,nt-session,nt-rubric,diagram}.mjs site/v030/shared/
+          for module in {content-pack,adaptive,revision,difficulty,mission,points,weekly,achievements}; do
+            cmp "sg-v030/shared/$module.mjs" "th-v030/shared/$module.mjs"
+            cp "sg-v030/shared/$module.mjs" site/v030/shared/
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('site/v030')
+          mappings={'pocket-laoshi-th-v2-':'pocket-laoshi-staging-v030-th-v2-','pocket-laoshi-th-preview-language':'pocket-laoshi-staging-v030-th-language','laoshi-preview-th-v2-':'pl-staging-v030-th-','pocket-laoshi-sg-v2-preview-':'pocket-laoshi-staging-v030-sg-','pl-preview-sg-v2-':'pl-staging-v030-sg-','pocket-laoshi-adaptive-v1-':'pocket-laoshi-staging-v030-adaptive-v1-'}
+          for p in root.rglob('*'):
+              if p.suffix in ('.mjs','.js'):
+                  s=p.read_text()
+                  for old,new in mappings.items(): s=s.replace(old,new)
+                  p.write_text(s)
+                  assert all(old not in s for old in mappings),p
+          for edition in ('sg','th'):
+              folder=root/edition/'preview'
+              for p in folder.glob('*.html'):
+                  p.write_text(p.read_text().replace('</header>','<small style="display:block;margin-top:8px">V0.3 QA · DRAFT TEST DATA ONLY · NO REDEMPTION VALUE</small></header>',1))
+              p=folder/'manifest.json'
+              m=json.loads(p.read_text()); m['name']='Pocket LaoShi '+edition.upper()+' V0.3 QA'; m['short_name']='LaoShi '+edition.upper()+' 030'; p.write_text(json.dumps(m))
+          (root/'index.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>V0.3 QA</title><h1>Pocket LaoShi V0.3 QA</h1><p>Draft test data only. No personal student information. Points have no redemption value.</p><p><a href="sg/preview/">Singapore adaptive preview</a></p><p><a href="th/preview/">Thailand adaptive preview</a></p><p>SG: 2a265ac58c95932f2a57ef50c6145bd471b04e73</p><p>TH: 9fb0eaf004ee3d57a35e15cff85c0e1760b4d1fa</p></html>')
+          p=Path('site/index.html')
+          p.write_text(p.read_text().replace('</html>','<p><a href="v030/">V0.3 adaptive learning QA previews</a></p></html>'))
+          PY
+          sha256sum -c preserved-v030.sha256
+          find site/v030 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
