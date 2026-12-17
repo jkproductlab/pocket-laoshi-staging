@@ -128,6 +128,18 @@ jobs:
           ref: 6dc4e9773568a6083255f5a7cfc20626b99efe51
           path: th-v035
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: b1bc0c022d3daa98236982bcd3545b7b7f88e0c9
+          path: sg-v035-integrated
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 26faf2d6e686ff5b68705f2bb9110abeec73b381
+          path: th-v035-integrated
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -530,6 +542,48 @@ jobs:
           test -f site/v035/shared/math-typography.mjs
           sha256sum -c preserved-v035.sha256
           find site/v035 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+      - name: Verify and add isolated V0.3.5 Integrated Stability and Persistence previews
+        run: |
+          (cd sg-v035-integrated && test "$(git rev-parse HEAD)" = "b1bc0c022d3daa98236982bcd3545b7b7f88e0c9" && node --test tests/*.test.mjs)
+          (cd th-v035-integrated && test "$(git rev-parse HEAD)" = "26faf2d6e686ff5b68705f2bb9110abeec73b381" && node --test tests/*.test.mjs)
+          find site/sg site/th site/shared site/v021 site/v022 site/v030 site/v0301 site/v031 site/v032 site/v033 site/v034 site/v035 -type f -print0 | sort -z | xargs -0 sha256sum > preserved-v035-integrated.sha256
+          mkdir -p site/v035-integrated/{sg/preview,sg/drafts,th/preview,th/drafts,shared}
+          cp sg-v035-integrated/sg/preview/{index.html,preview.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v035-integrated/sg/preview/
+          cp sg-v035-integrated/sg/drafts/{whole-algebra-rate,fractions-percentage-ratio,measurement-geometry,statistics}.json site/v035-integrated/sg/drafts/
+          cp sg-v035-integrated/shared/{engine,sg-profile,sg-diagram,sg-formats,sg-papers,sg-session}.mjs site/v035-integrated/shared/
+          cp th-v035-integrated/th/preview/{index.html,nt.html,preview.mjs,nt.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v035-integrated/th/preview/
+          cp th-v035-integrated/th/drafts/{numbers-operations,fractions-patterns,measurement,geometry-symmetry,pictograms-tables,challenge-practice}.json site/v035-integrated/th/drafts/
+          cp th-v035-integrated/shared/thai-{profile,practice,nt,nt-session,nt-rubric,diagram,nt-result}.mjs site/v035-integrated/shared/
+          for module in {content-pack,adaptive,revision,difficulty,mission,points,weekly,achievements,progress-migration,voice,working-pad,working-pad-ui,math-typography,offline-readiness,practice-recovery}; do
+            cmp "sg-v035-integrated/shared/$module.mjs" "th-v035-integrated/shared/$module.mjs"
+            cp "sg-v035-integrated/shared/$module.mjs" site/v035-integrated/shared/
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('site/v035-integrated')
+          mappings={'pocket-laoshi-th-v2-':'pocket-laoshi-staging-v035-integrated-th-v2-','pocket-laoshi-th-preview-language':'pocket-laoshi-staging-v035-integrated-th-language','laoshi-preview-th-v2-':'pl-staging-v035-integrated-th-','pocket-laoshi-sg-v2-preview-':'pocket-laoshi-staging-v035-integrated-sg-','pl-preview-sg-v2-':'pl-staging-v035-integrated-sg-','pocket-laoshi-adaptive-v1-':'pocket-laoshi-staging-v035-integrated-adaptive-v1-'}
+          for p in root.rglob('*'):
+              if p.suffix in ('.mjs','.js'):
+                  s=p.read_text()
+                  for old,new in mappings.items(): s=s.replace(old,new)
+                  p.write_text(s)
+                  assert all(old not in s for old in mappings),p
+          for edition in ('sg','th'):
+              folder=root/edition/'preview'
+              for p in folder.glob('*.html'):
+                  p.write_text(p.read_text().replace('</header>','<small style="display:block;margin-top:8px">V0.3.5 Integrated QA · DRAFT TEST DATA ONLY · NO REDEMPTION VALUE</small></header>',1))
+              p=folder/'manifest.json'
+              m=json.loads(p.read_text()); m['name']='Pocket LaoShi '+edition.upper()+' V0.3.5 Integrated QA'; m['short_name']='LaoShi '+edition.upper()+' 035I'; p.write_text(json.dumps(m))
+          (root/'index.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>V0.3.5 Integrated QA</title><h1>Pocket LaoShi V0.3.5 Integrated QA</h1><p>Draft test data only. No personal student information. Points have no redemption value.</p><p><a href="sg/preview/">Singapore Stability and Persistence preview</a></p><p><a href="th/preview/">Thailand Stability and Persistence preview</a></p><p>SG: b1bc0c022d3daa98236982bcd3545b7b7f88e0c9</p><p>TH: 26faf2d6e686ff5b68705f2bb9110abeec73b381</p></html>')
+          p=Path('site/index.html')
+          p.write_text(p.read_text().replace('</html>','<p><a href="v035-integrated/">V0.3.5 Integrated Stability and Persistence QA previews</a></p></html>'))
+          PY
+          diff -qr sg-v034/sg/drafts sg-v035-integrated/sg/drafts
+          diff -qr th-v034/th/drafts th-v035-integrated/th/drafts
+          test -f site/v035-integrated/shared/math-typography.mjs
+          sha256sum -c preserved-v035-integrated.sha256
+          find site/v035-integrated -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
