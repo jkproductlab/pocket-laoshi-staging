@@ -92,6 +92,18 @@ jobs:
           ref: 1de18870b3eeace703dbfcde6c5c7a361ee19159
           path: th-v032
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: ab03a44fd809b3d3c7f31af7d60dfa86d526dbef
+          path: sg-v033
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 21a1d15bcec2cd7947c9163542e520ff2244f359
+          path: th-v033
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -374,6 +386,45 @@ jobs:
           PY
           sha256sum -c preserved-v032.sha256
           find site/v032 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+      - name: Verify and add isolated V0.3.3 Tablet Optimisation previews
+        run: |
+          (cd sg-v033 && test "$(git rev-parse HEAD)" = "ab03a44fd809b3d3c7f31af7d60dfa86d526dbef" && node --test tests/*.test.mjs)
+          (cd th-v033 && test "$(git rev-parse HEAD)" = "21a1d15bcec2cd7947c9163542e520ff2244f359" && node --test tests/*.test.mjs)
+          find site/sg site/th site/shared site/v021 site/v022 site/v030 site/v0301 site/v031 site/v032 -type f -print0 | sort -z | xargs -0 sha256sum > preserved-v033.sha256
+          mkdir -p site/v033/{sg/preview,sg/drafts,th/preview,th/drafts,shared}
+          cp sg-v033/sg/preview/{index.html,preview.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v033/sg/preview/
+          cp sg-v033/sg/drafts/{whole-algebra-rate,fractions-percentage-ratio,measurement-geometry,statistics}.json site/v033/sg/drafts/
+          cp sg-v033/shared/{engine,sg-profile,sg-diagram,sg-formats,sg-papers,sg-session}.mjs site/v033/shared/
+          cp th-v033/th/preview/{index.html,nt.html,preview.mjs,nt.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v033/th/preview/
+          cp th-v033/th/drafts/{numbers-operations,fractions-patterns,measurement,geometry-symmetry,pictograms-tables,challenge-practice}.json site/v033/th/drafts/
+          cp th-v033/shared/thai-{profile,practice,nt,nt-session,nt-rubric,diagram,nt-result}.mjs site/v033/shared/
+          for module in {content-pack,adaptive,revision,difficulty,mission,points,weekly,achievements,progress-migration,voice,working-pad,working-pad-ui}; do
+            cmp "sg-v033/shared/$module.mjs" "th-v033/shared/$module.mjs"
+            cp "sg-v033/shared/$module.mjs" site/v033/shared/
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('site/v033')
+          mappings={'pocket-laoshi-th-v2-':'pocket-laoshi-staging-v033-th-v2-','pocket-laoshi-th-preview-language':'pocket-laoshi-staging-v033-th-language','laoshi-preview-th-v2-':'pl-staging-v033-th-','pocket-laoshi-sg-v2-preview-':'pocket-laoshi-staging-v033-sg-','pl-preview-sg-v2-':'pl-staging-v033-sg-','pocket-laoshi-adaptive-v1-':'pocket-laoshi-staging-v033-adaptive-v1-'}
+          for p in root.rglob('*'):
+              if p.suffix in ('.mjs','.js'):
+                  s=p.read_text()
+                  for old,new in mappings.items(): s=s.replace(old,new)
+                  p.write_text(s)
+                  assert all(old not in s for old in mappings),p
+          for edition in ('sg','th'):
+              folder=root/edition/'preview'
+              for p in folder.glob('*.html'):
+                  p.write_text(p.read_text().replace('</header>','<small style="display:block;margin-top:8px">V0.3.3 QA · DRAFT TEST DATA ONLY · NO REDEMPTION VALUE</small></header>',1))
+              p=folder/'manifest.json'
+              m=json.loads(p.read_text()); m['name']='Pocket LaoShi '+edition.upper()+' V0.3.3 QA'; m['short_name']='LaoShi '+edition.upper()+' 033'; p.write_text(json.dumps(m))
+          (root/'index.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>V0.3.3 QA</title><h1>Pocket LaoShi V0.3.3 QA</h1><p>Draft test data only. No personal student information. Points have no redemption value.</p><p><a href="sg/preview/">Singapore Tablet Optimisation preview</a></p><p><a href="th/preview/">Thailand Tablet Optimisation preview</a></p><p>SG: ab03a44fd809b3d3c7f31af7d60dfa86d526dbef</p><p>TH: 21a1d15bcec2cd7947c9163542e520ff2244f359</p></html>')
+          p=Path('site/index.html')
+          p.write_text(p.read_text().replace('</html>','<p><a href="v033/">V0.3.3 Tablet Optimisation QA previews</a></p></html>'))
+          PY
+          sha256sum -c preserved-v033.sha256
+          find site/v033 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
