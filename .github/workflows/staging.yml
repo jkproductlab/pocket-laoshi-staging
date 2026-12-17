@@ -68,6 +68,18 @@ jobs:
           ref: 6a4ad064851860bf54c3d3c19dfd2c376ccea423
           path: th-v0301
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: f9d9520b08e6c1ef1e023dffee08537dcab9a259
+          path: sg-v031
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 8a4fb56890aeccbeebdd024116854d4af7243fdf
+          path: th-v031
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -272,6 +284,45 @@ jobs:
           PY
           sha256sum -c preserved-v0301.sha256
           find site/v0301 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+      - name: Verify and add isolated V0.3.1 Voice Tutor previews
+        run: |
+          (cd sg-v031 && test "$(git rev-parse HEAD)" = "f9d9520b08e6c1ef1e023dffee08537dcab9a259" && node --test tests/*.test.mjs)
+          (cd th-v031 && test "$(git rev-parse HEAD)" = "8a4fb56890aeccbeebdd024116854d4af7243fdf" && node --test tests/*.test.mjs)
+          find site/sg site/th site/shared site/v021 site/v022 site/v030 site/v0301 -type f -print0 | sort -z | xargs -0 sha256sum > preserved-v031.sha256
+          mkdir -p site/v031/{sg/preview,sg/drafts,th/preview,th/drafts,shared}
+          cp sg-v031/sg/preview/{index.html,preview.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v031/sg/preview/
+          cp sg-v031/sg/drafts/{whole-algebra-rate,fractions-percentage-ratio,measurement-geometry,statistics}.json site/v031/sg/drafts/
+          cp sg-v031/shared/{engine,sg-profile,sg-diagram,sg-formats,sg-papers,sg-session}.mjs site/v031/shared/
+          cp th-v031/th/preview/{index.html,nt.html,preview.mjs,nt.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v031/th/preview/
+          cp th-v031/th/drafts/{numbers-operations,fractions-patterns,measurement,geometry-symmetry,pictograms-tables,challenge-practice}.json site/v031/th/drafts/
+          cp th-v031/shared/thai-{profile,practice,nt,nt-session,nt-rubric,diagram,nt-result}.mjs site/v031/shared/
+          for module in {content-pack,adaptive,revision,difficulty,mission,points,weekly,achievements,progress-migration,voice}; do
+            cmp "sg-v031/shared/$module.mjs" "th-v031/shared/$module.mjs"
+            cp "sg-v031/shared/$module.mjs" site/v031/shared/
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('site/v031')
+          mappings={'pocket-laoshi-th-v2-':'pocket-laoshi-staging-v031-th-v2-','pocket-laoshi-th-preview-language':'pocket-laoshi-staging-v031-th-language','laoshi-preview-th-v2-':'pl-staging-v031-th-','pocket-laoshi-sg-v2-preview-':'pocket-laoshi-staging-v031-sg-','pl-preview-sg-v2-':'pl-staging-v031-sg-','pocket-laoshi-adaptive-v1-':'pocket-laoshi-staging-v031-adaptive-v1-'}
+          for p in root.rglob('*'):
+              if p.suffix in ('.mjs','.js'):
+                  s=p.read_text()
+                  for old,new in mappings.items(): s=s.replace(old,new)
+                  p.write_text(s)
+                  assert all(old not in s for old in mappings),p
+          for edition in ('sg','th'):
+              folder=root/edition/'preview'
+              for p in folder.glob('*.html'):
+                  p.write_text(p.read_text().replace('</header>','<small style="display:block;margin-top:8px">V0.3.1 QA · DRAFT TEST DATA ONLY · NO REDEMPTION VALUE</small></header>',1))
+              p=folder/'manifest.json'
+              m=json.loads(p.read_text()); m['name']='Pocket LaoShi '+edition.upper()+' V0.3.1 QA'; m['short_name']='LaoShi '+edition.upper()+' 031'; p.write_text(json.dumps(m))
+          (root/'index.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>V0.3.1 QA</title><h1>Pocket LaoShi V0.3.1 QA</h1><p>Draft test data only. No personal student information. Points have no redemption value.</p><p><a href="sg/preview/">Singapore Voice Tutor preview</a></p><p><a href="th/preview/">Thailand adaptive preview</a></p><p>SG: f9d9520b08e6c1ef1e023dffee08537dcab9a259</p><p>TH: 8a4fb56890aeccbeebdd024116854d4af7243fdf</p></html>')
+          p=Path('site/index.html')
+          p.write_text(p.read_text().replace('</html>','<p><a href="v031/">V0.3.1 Voice Tutor QA previews</a></p></html>'))
+          PY
+          sha256sum -c preserved-v031.sha256
+          find site/v031 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
