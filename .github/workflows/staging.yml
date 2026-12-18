@@ -152,6 +152,12 @@ jobs:
           ref: 77061cc26b5d1d6e6908e1a21d6defc6d406ffce
           path: th-v0351
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: c77746755c47a0f5651141d492041aead0b3df3a
+          path: sg-v0351-diag
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -669,6 +675,38 @@ jobs:
           JS
           sha256sum -c preserved-v0351.sha256
           find site/v0351 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+      - name: Add isolated SG offline diagnostic candidate
+        run: |
+          (cd sg-v0351-diag && test "$(git rev-parse HEAD)" = "c77746755c47a0f5651141d492041aead0b3df3a" && node --test tests/*.test.mjs)
+          find site -type f ! -path 'site/index.html' -print0 | sort -z | xargs -0 sha256sum > preserved-v0351-diag.sha256
+          mkdir -p site/v0351-diag/{sg/preview,sg/drafts,shared}
+          cp sg-v0351-diag/sg/preview/{index.html,preview.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v0351-diag/sg/preview/
+          cp sg-v0351-diag/sg/drafts/{whole-algebra-rate,fractions-percentage-ratio,measurement-geometry,statistics}.json site/v0351-diag/sg/drafts/
+          cp sg-v0351-diag/shared/{engine,sg-profile,sg-diagram,sg-formats,sg-papers,sg-session,content-pack,adaptive,revision,difficulty,mission,points,weekly,achievements,progress-migration,voice,working-pad,working-pad-ui,math-typography,offline-readiness,practice-recovery}.mjs site/v0351-diag/shared/
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('site/v0351-diag')
+          mappings={'pocket-laoshi-sg-v2-preview-':'pocket-laoshi-staging-v0351-diag-sg-','pl-preview-sg-v2-':'pl-staging-v0351-diag-sg-','pocket-laoshi-adaptive-v1-':'pocket-laoshi-staging-v0351-diag-adaptive-v1-'}
+          for p in root.rglob('*'):
+              if p.suffix in ('.mjs','.js'):
+                  s=p.read_text()
+                  for old,new in mappings.items(): s=s.replace(old,new)
+                  p.write_text(s)
+                  assert all(old not in s for old in mappings),p
+          p=root/'sg/preview/index.html'
+          p.write_text(p.read_text().replace('</header>','<small style="display:block;margin-top:8px">SG OFFLINE DIAGNOSTICS · DRAFT TEST DATA ONLY</small></header>',1))
+          p=root/'sg/preview/manifest.json'
+          m=json.loads(p.read_text()); m['name']='Pocket LaoShi SG Offline Diagnostics'; m['short_name']='LaoShi SG QA'; p.write_text(json.dumps(m))
+          assert 'pl-staging-v0351-diag-sg-r30' in (root/'sg/preview/pwa.mjs').read_text()
+          assert 'pl-staging-v0351-diag-sg-' in (root/'sg/preview/sw.js').read_text()
+          (root/'index.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>SG offline diagnostics</title><h1>SG offline diagnostics</h1><p>Synthetic QA only. No learner records collected.</p><a href="sg/preview/">Open diagnostic preview</a></html>')
+          p=Path('site/index.html')
+          p.write_text(p.read_text().replace('</html>','<p><a href="v0351-diag/">Singapore offline diagnostic preview</a></p></html>'))
+          PY
+          diff -qr sg-v0351/sg/drafts sg-v0351-diag/sg/drafts
+          sha256sum -c preserved-v0351-diag.sha256
+          find site/v0351-diag -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
