@@ -182,6 +182,18 @@ jobs:
           ref: 8a78aec089b9e44e681e5ce384beca399d0ee90a
           path: th-v0353
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 1b32d994bbb193921f37fd89ad7558880c367c64
+          path: sg-v03531
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 77b86d96dc76ec2b1b05d3b046edeb9b470765c3
+          path: th-v03531
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -852,6 +864,92 @@ jobs:
           JS
           sha256sum -c preserved-v0353.sha256
           find site/v0353 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+      - name: Verify and add isolated V0.3.5.3.1 Safety Patch previews
+        run: |
+          (cd sg-v03531 && test "$(git rev-parse HEAD)" = "1b32d994bbb193921f37fd89ad7558880c367c64" && node --test tests/*.test.mjs)
+          (cd th-v03531 && test "$(git rev-parse HEAD)" = "77b86d96dc76ec2b1b05d3b046edeb9b470765c3" && node --test tests/*.test.mjs)
+          find site -type f ! -path 'site/index.html' -print0 | sort -z | xargs -0 sha256sum > preserved-v03531.sha256
+          mkdir -p site/v03531/{sg/preview,sg/drafts,th/preview,th/drafts,shared}
+          cp sg-v03531/sg/preview/{index.html,preview.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v03531/sg/preview/
+          cp sg-v03531/sg/drafts/{whole-algebra-rate,fractions-percentage-ratio,measurement-geometry,statistics}.json site/v03531/sg/drafts/
+          cp sg-v03531/shared/{engine,sg-profile,sg-diagram,sg-formats,sg-papers,sg-session}.mjs site/v03531/shared/
+          cp th-v03531/th/preview/{index.html,nt.html,preview.mjs,nt.mjs,pwa.mjs,sw.js,manifest.json,icon.svg} site/v03531/th/preview/
+          cp th-v03531/th/drafts/{numbers-operations,fractions-patterns,measurement,geometry-symmetry,pictograms-tables,challenge-practice}.json site/v03531/th/drafts/
+          cp th-v03531/shared/thai-{profile,practice,nt,nt-session,nt-rubric,diagram,nt-result}.mjs site/v03531/shared/
+          for module in {content-pack,adaptive,revision,difficulty,mission,points,weekly,achievements,progress-migration,voice,working-pad,working-pad-ui,math-typography,offline-readiness,practice-recovery}; do
+            cmp "sg-v03531/shared/$module.mjs" "th-v03531/shared/$module.mjs"
+            cp "sg-v03531/shared/$module.mjs" site/v03531/shared/
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('site/v03531')
+          mappings={'pocket-laoshi-th-v2-':'pocket-laoshi-staging-v03531-th-v2-','pocket-laoshi-th-preview-language':'pocket-laoshi-staging-v03531-th-language','laoshi-preview-th-v2-':'pl-staging-v03531-th-','pocket-laoshi-sg-v2-preview-':'pocket-laoshi-staging-v03531-sg-','pl-preview-sg-v2-':'pl-staging-v03531-sg-','pocket-laoshi-adaptive-v1-':'pocket-laoshi-staging-v03531-adaptive-v1-'}
+          for p in root.rglob('*'):
+              if p.suffix in ('.mjs','.js'):
+                  s=p.read_text()
+                  for old,new in mappings.items(): s=s.replace(old,new)
+                  p.write_text(s)
+                  assert all(old not in s for old in mappings),p
+          for edition in ('sg','th'):
+              folder=root/edition/'preview'
+              for p in folder.glob('*.html'):
+                  p.write_text(p.read_text().replace('</header>','<small style="display:block;margin-top:8px">V0.3.5.3.1 QA · DRAFT TEST DATA ONLY · NO REDEMPTION VALUE</small></header>',1))
+              p=folder/'manifest.json'
+              m=json.loads(p.read_text()); m['name']='Pocket LaoShi '+edition.upper()+' V0.3.5.3.1 QA'; m['short_name']='LaoShi '+edition.upper()+' 03531'; p.write_text(json.dumps(m))
+          (root/'index.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>V0.3.5.3.1 QA</title><h1>Pocket LaoShi V0.3.5.3.1 QA</h1><p>Draft test data only. No personal student information. Points have no redemption value.</p><p><a href="sg/preview/">Singapore Safety Patch preview</a></p><p><a href="th/preview/">Thailand Safety Patch preview</a></p><p>SG: 1b32d994bbb193921f37fd89ad7558880c367c64</p><p>TH: 77b86d96dc76ec2b1b05d3b046edeb9b470765c3</p></html>')
+          p=Path('site/index.html')
+          p.write_text(p.read_text().replace('</html>','<p><a href="v03531/">V0.3.5.3.1 Safety Patch QA previews</a></p></html>'))
+          PY
+          diff -qr sg-v034/sg/drafts sg-v03531/sg/drafts
+          diff -qr th-v034/th/drafts th-v03531/th/drafts
+          test -f site/v03531/shared/math-typography.mjs
+          grep -F 'pl-staging-v03531-sg-r37' site/v03531/sg/preview/pwa.mjs
+          grep -F 'pl-staging-v03531-th-20261217-r41' site/v03531/th/preview/sw.js
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {migrationKeys,migratePreviewProgress} from './site/v03531/shared/progress-migration.mjs';
+          import {revisionKey} from './site/v03531/shared/revision.mjs';
+          import {recordRevision,serializeRevision} from './site/v03531/shared/revision.mjs';
+          import {dayKey} from './site/v03531/shared/mission.mjs';
+          import {obsoleteCacheScope} from './site/v03531/shared/offline-readiness.mjs';
+          import {padKey,listSavedInk,deleteSavedInk} from './site/v03531/shared/working-pad.mjs';
+          const items=[{id:'q1',version:'1'}],now=Date.now(),day=dayKey(now);
+          const storage=entries=>{const m=new Map(entries);return {m,get length(){return m.size},key:i=>[...m.keys()][i]??null,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
+          for(const ed of ['sg','th']){
+            const module=ed==='sg'?'sg-session.mjs':'thai-practice.mjs',packId=ed==='sg'?'sg-p6-maths':'th-p3-maths',path='/pocket-laoshi-staging/v03531/'+ed+'/preview/';
+            const {HISTORY_KEY:historyKey}=await import('./site/v03531/shared/'+module);
+            const targetKey=revisionKey(packId)+'@'+path.slice(0,-1);
+            assert.equal(migrationKeys(path,packId).target,targetKey);
+            assert.equal(historyKey,'pocket-laoshi-staging-v03531-'+(ed==='sg'?'sg-history':'th-v2-draft-progress'));
+            for(const prior of ['v0353','v0352','v0351','v035-integrated','v035','v034']){
+              const {HISTORY_KEY:sourceHistory}=await import('./site/'+prior+'/shared/'+module);
+              const {revisionKey:sourceRevision}=await import('./site/'+prior+'/shared/revision.mjs');
+              const sourceKey=sourceRevision(packId)+'@/pocket-laoshi-staging/'+prior+'/'+ed+'/preview';
+              const raw=JSON.stringify({q1:{correct:true,attempts:3}}),points=JSON.stringify({schema:1,days:[day]}),rev=serializeRevision(recordRevision({},items[0],true,now));
+              const store=storage([[sourceHistory,raw],[sourceKey,rev],[sourceKey+'-achievement-points-v1',points]]);
+              const args={storage:store,path,packId,targetKey,historyKey,items,now};
+              assert.deepEqual(migratePreviewProgress(args),{status:'checked',copied:3});
+              assert.equal(store.getItem(historyKey),raw);assert.equal(store.getItem(targetKey),rev);assert.equal(store.getItem(targetKey+'-achievement-points-v1'),points);assert.equal(store.getItem(sourceHistory),raw);
+              assert.equal(migratePreviewProgress(args).status,'already-checked');
+              console.log('Deployed migration PASS',ed,prior,'-> v03531');
+            }
+            const prior='v0353',sourceHistory=(await import('./site/'+prior+'/shared/'+module)).HISTORY_KEY;
+            const sourceRevision=(await import('./site/'+prior+'/shared/revision.mjs')).revisionKey(packId)+'@/pocket-laoshi-staging/'+prior+'/'+ed+'/preview';
+            const raw=JSON.stringify({q1:{correct:true,attempts:5}}),rev=serializeRevision(recordRevision({},items[0],true,now)),partial=storage([[sourceHistory,raw],[sourceRevision,rev]]);
+            const args={storage:partial,path,packId,targetKey,historyKey,items,now};
+            const orig=partial.setItem;let fail=true;partial.setItem=(k,v)=>{if(fail&&k===historyKey)throw Error('quota');orig(k,v)};
+            assert.deepEqual(migratePreviewProgress(args),{status:'storage-error',copied:1});fail=false;
+            const newer=JSON.stringify({q1:{correct:false,attempts:9}});orig(historyKey,newer);
+            assert.deepEqual(migratePreviewProgress(args),{status:'destination-existing',copied:0});assert.equal(partial.getItem(historyKey),newer);assert.equal(partial.getItem(sourceHistory),raw);
+            console.log('Deployed migration conflict protection PASS',ed);
+            const own=padKey(path,packId,'practice','q1',1),old=padKey(path.replace('v03531','v0352'),packId,'practice','q1',1),store=storage([[own,'{}'],[old,'{}']]);
+            const rows=listSavedInk(store,path,packId);assert.equal(rows.length,1);assert.equal(deleteSavedInk(store,path,packId,rows[0],()=>true),false);assert.equal(store.getItem(old),'{}');
+            assert.equal(obsoleteCacheScope('pl-staging-v0352-'+ed+'-r31','https://example.test'),null);
+          }
+          JS
+          sha256sum -c preserved-v03531.sha256
+          find site/v03531 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
