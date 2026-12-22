@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Pocket LaoShi — PL-APP-001 owner preview</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <header>
+    <small>JK PRODUCT LAB · OWNER/QA ONLY · HOSTED SYNTHETIC PREVIEW</small>
+    <h1>Pocket <span>LaoShi</span></h1>
+    <p id="edition-line">PL-APP-001 fixture practice</p>
+  </header>
+  <section id="disabled" hidden>
+    <h2 tabindex="-1">QA mode is disabled</h2>
+    <p>Open this preview from the landing page link. It is not a learner, pilot, staging or production build.</p>
+  </section>
+  <section id="app" hidden>
+    <p class="warning" role="note" id="boundary"></p>
+    <p id="storage-status" role="status"></p>
+    <div id="recovery" hidden role="group" aria-labelledby="recovery-title">
+      <p id="recovery-title"></p>
+      <div class="row">
+        <button id="recovery-retry" type="button" class="secondary"></button>
+        <button id="recovery-load" type="button" class="secondary"></button>
+        <button id="recovery-replace" type="button"></button>
+      </div>
+      <details id="export-box">
+        <summary id="export-summary"></summary>
+        <textarea id="export" readonly aria-label="Recoverable QA session snapshot"></textarea>
+      </details>
+    </div>
+    <div id="home">
+      <h2 tabindex="-1" id="home-title">Choose fixture practice</h2>
+      <label for="family" id="family-label">Topic / family</label>
+      <select id="family"></select>
+      <label for="language" id="language-label">Language / ภาษา</label>
+      <select id="language"></select>
+      <div class="actions">
+        <button id="start" type="button">Start 8 questions</button>
+        <button id="resume" type="button" class="secondary" hidden>Resume saved QA session</button>
+        <button id="diagnostics" type="button" class="secondary" hidden>Technical diagnostics only</button>
+        <button id="reset" type="button" class="secondary">Reset QA session</button>
+      </div>
+      <div id="replace-confirm" hidden role="group" aria-labelledby="replace-text">
+        <p id="replace-text"></p>
+        <div class="row"><button id="replace-cancel" type="button" class="secondary"></button>
+        <button id="replace-yes" type="button"></button></div>
+      </div>
+      <div id="reset-confirm" hidden role="group" aria-labelledby="reset-text">
+        <p id="reset-text"></p>
+        <div class="row"><button id="reset-cancel" type="button" class="secondary">Cancel</button>
+        <button id="reset-yes" type="button">Delete QA session</button></div>
+      </div>
+    </div>
+    <div id="quiz" hidden>
+      <p id="status" role="status"></p>
+      <p id="question-lang" class="note"></p>
+      <h2 id="question" tabindex="-1"></h2>
+      <p id="unit" class="note"></p>
+      <div id="options" aria-label="Answer choices"></div>
+      <div id="numeric">
+        <label for="answer" id="answer-label">Final answer (plain integer, no unit)</label>
+        <input id="answer" autocomplete="off" inputmode="numeric" maxlength="256">
+      </div>
+      <label for="working" id="working-label">Working (manual review only; no automatic method marks)</label>
+      <textarea id="working" maxlength="10000"></textarea>
+      <p id="draft-status" class="note" role="status"></p>
+      <div class="actions">
+        <button id="check" type="button">Check answer</button>
+        <button id="hint" type="button" class="secondary">Show hint</button>
+        <button id="solution" type="button" class="secondary">Show solution</button>
+        <button id="pause" type="button" class="secondary">Pause &amp; save</button>
+        <button id="review" type="button" class="secondary"></button>
+        <button id="exit-revision" type="button" class="secondary" hidden></button>
+      </div>
+      <div id="feedback" tabindex="-1" role="status" aria-live="polite"></div>
+      <div class="actions">
+        <button id="retry" type="button" class="secondary" hidden>Retry this question</button>
+        <button id="next" type="button" hidden>Next question</button>
+      </div>
+    </div>
+    <div id="results" hidden>
+      <h2 tabindex="-1" id="results-title">QA practice review</h2>
+      <p id="score" role="status"></p>
+      <div id="review-list"></div>
+      <h3 id="revision-title">Revision queue</h3>
+      <p id="revision-note" class="note"></p>
+      <div id="revision" class="actions"></div>
+      <div class="actions">
+        <button id="revise" type="button" class="secondary">Retry revision items</button>
+        <button id="continue-unattempted" type="button" class="secondary" hidden></button>
+        <button id="back" type="button">Back to QA home</button>
+      </div>
+    </div>
+  </section>
+  <p><a href="../">← Back to SG/TH selection</a></p>
+  <footer>Synthetic QA only · no account, tracking, external API or service worker · answers client-visible, formative only</footer>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

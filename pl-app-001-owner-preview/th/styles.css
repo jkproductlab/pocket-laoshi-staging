@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+body{margin:0;font:16px system-ui,sans-serif;background:#f1f7f6;color:#19363b}
+main{max-width:760px;margin:auto;padding:16px}
+header{background:#175e66;color:#fff;padding:24px;border-radius:22px}
+header span{color:#f5bd59}header small{color:#e4f1ee}
+h1{margin:8px 0;font-size:30px}h2{font-size:22px;line-height:1.5}
+section{background:#fff;margin-top:16px;padding:18px;border-radius:18px}
+button,input,select,textarea{font:inherit;padding:12px;border-radius:10px;border:1px solid #a4bdb9;min-height:44px}
+button{background:#175e66;color:#fff;cursor:pointer;border:0}
+button.secondary{background:#e6f1ef;color:#175e66}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid #d99b37;outline-offset:2px}
+input,select,textarea{width:100%;background:#fff;color:#19363b}
+textarea{min-height:96px;resize:vertical}
+label{display:block;margin:14px 0 5px;font-weight:600}
+.actions{display:grid;gap:8px;margin-top:14px}.row{display:flex;flex-wrap:wrap;gap:8px}.row>*{flex:1}
+.note,small{font-size:13px;color:#53696b}.warning{background:#fff7e0;border:1px solid #d99b37;padding:12px;border-radius:10px;line-height:1.5}
+#feedback:not(:empty),article{background:#edf5f2;padding:12px;margin:12px 0;border-radius:10px;white-space:pre-line;line-height:1.6}
+#feedback.correct{background:#e4f6e9;color:#14532d}#feedback.incorrect{background:#ffeded;color:#8b2020}
+#feedback.blank,#feedback.invalid{background:#fff7e0;color:#6b4e00}
+#options{display:grid;gap:8px;margin:12px 0}#options button[aria-pressed=true]{background:#f5bd59;color:#19363b}
+#storage-status{font-weight:600;white-space:pre-line}
+#recovery,#replace-confirm,#reset-confirm{border:1px solid #d99b37;background:#fff7e0;border-radius:10px;padding:12px;margin-top:12px}
+#revision button{text-align:left}
+footer{text-align:center;font-size:12px;padding:20px}
+[hidden]{display:none!important}
+@media(min-width:768px){main{padding:24px}.actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){main{padding:10px}header,section{border-radius:14px;padding:16px}h1{font-size:26px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
