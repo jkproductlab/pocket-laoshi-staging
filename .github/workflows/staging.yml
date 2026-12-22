@@ -1109,6 +1109,102 @@ jobs:
             for file in "$dst/$ed/"*.mjs; do node --check "$file"; done
           done
           sha256sum -c preserved-pl-app-001.sha256
+      - name: Checkout corrected PL-APP-002 SG candidate
+        uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 91f27e629dbff7822bfedea012d13e9c0212d8ed
+          path: pl-app-002-sg
+          persist-credentials: false
+      - name: Checkout corrected PL-APP-002 TH candidate
+        uses: actions/checkout@v4
+        with:
+          repository: jkproductlab/pocket-laoshi
+          ref: 5b552e58be043567725f8eb234a8855f893c147b
+          path: pl-app-002-th
+          persist-credentials: false
+      - name: Validate exact PL-APP-002 candidates before owner staging
+        run: |
+          set -euo pipefail
+          (cd pl-app-002-sg && test "$(git rev-parse HEAD)" = "91f27e629dbff7822bfedea012d13e9c0212d8ed" && node --test tests/*.test.mjs && node --test qa/pl-app-002/r8-local.test.mjs)
+          (cd pl-app-002-th && test "$(git rev-parse HEAD)" = "5b552e58be043567725f8eb234a8855f893c147b" && node --test tests/*.test.mjs && node --test qa/pl-app-002/core.test.mjs qa/pl-app-002/app.dom.test.mjs)
+      - name: Add isolated PL-APP-002 owner preview and verify package
+        run: |
+          set -euo pipefail
+          root=site/pl-app-002-owner-preview
+          test ! -e "$root"
+          find site -type f -print0 | sort -z | xargs -0 sha256sum > preserved-pl-app-002.sha256
+          mkdir -p "$root"/{sg/preview,sg/drafts,th/preview,th/drafts,shared}
+          cp pl-app-002-sg/sg/preview/{index.html,preview.mjs,pwa.mjs,sw.js,manifest.json,icon.svg,pl-app-002.mjs,pl-app-002-adapter.mjs,pl-app-002-fixtures.mjs} "$root/sg/preview/"
+          cp pl-app-002-sg/sg/drafts/{whole-algebra-rate,fractions-percentage-ratio,measurement-geometry,statistics}.json "$root/sg/drafts/"
+          cp pl-app-002-sg/shared/{engine,sg-profile,sg-diagram,sg-formats,sg-papers,sg-session}.mjs "$root/shared/"
+          cp pl-app-002-th/th/preview/{index.html,nt.html,preview.mjs,nt.mjs,pwa.mjs,sw.js,manifest.json,icon.svg,pl-app-002.mjs,pl-app-002-core.mjs,pl-app-002-pool.mjs} "$root/th/preview/"
+          cp pl-app-002-th/th/drafts/{numbers-operations,fractions-patterns,measurement,geometry-symmetry,pictograms-tables,challenge-practice}.json "$root/th/drafts/"
+          cp pl-app-002-th/shared/thai-{profile,practice,nt,nt-session,nt-rubric,diagram,nt-result}.mjs "$root/shared/"
+          for module in {content-pack,adaptive,revision,difficulty,mission,points,weekly,achievements,progress-migration,voice,working-pad,working-pad-ui,math-typography,offline-readiness,practice-recovery}; do
+            cmp "pl-app-002-sg/shared/$module.mjs" "pl-app-002-th/shared/$module.mjs"
+            cp "pl-app-002-sg/shared/$module.mjs" "$root/shared/"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,re
+          root=Path('site/pl-app-002-owner-preview')
+          mappings={
+              'pocket-laoshi-th-v2-':'pocket-laoshi-staging-pl-app-002-th-v2-',
+              'pocket-laoshi-th-preview-language':'pocket-laoshi-staging-pl-app-002-th-language',
+              'pocket-laoshi-sg-v2-preview-':'pocket-laoshi-staging-pl-app-002-sg-',
+              'pocket-laoshi-adaptive-v1-':'pocket-laoshi-staging-pl-app-002-adaptive-v1-',
+              'pocket-laoshi-th-v1':'pocket-laoshi-staging-pl-app-002-th-legacy-v1',
+              'pocket-laoshi-v1':'pocket-laoshi-staging-pl-app-002-sg-legacy-v1',
+              'laoshi-preview-th-v2-':'pl-staging-pl-app-002-th-',
+              'pl-preview-sg-v2-':'pl-staging-pl-app-002-sg-',
+          }
+          for p in root.rglob('*'):
+              if p.suffix in ('.mjs','.js'):
+                  s=p.read_text()
+                  for old,new in mappings.items(): s=s.replace(old,new)
+                  if p==root/'sg/preview/pwa.mjs': s=s.replace('pl-staging-pl-app-002-sg-r38','pl-staging-pl-app-002-sg-r48')
+                  p.write_text(s)
+                  assert all(old not in s for old in mappings),p
+          for ed in ('sg','th'):
+              folder=root/ed/'preview'
+              for p in folder.glob('*.html'):
+                  s=p.read_text()
+                  assert '</header>' in s,p
+                  p.write_text(s.replace('</head>','<meta name="robots" content="noindex,nofollow"></head>',1).replace('</header>','<small style="display:block;margin-top:8px">PL-APP-002 OWNER QA · SYNTHETIC TEST DATA ONLY · NO REAL LEARNER DATA</small></header>',1))
+              p=folder/'manifest.json'
+              m=json.loads(p.read_text());m['name']='Pocket LaoShi '+ed.upper()+' PL-APP-002 QA';m['short_name']='LaoShi '+ed.upper()+' QA002';p.write_text(json.dumps(m))
+              sw=(folder/'sw.js').read_text()
+              refs=re.search(r"const paths=\[(.*?)\];",sw).group(1)
+              paths=re.findall(r"'([^']+)'",refs)
+              assert len(paths)==(34 if ed=='sg' else 39),(ed,len(paths))
+              for ref in paths:
+                  p=(folder/ref).resolve()
+                  assert p.is_relative_to(root.resolve()) and p.exists(),(ed,ref)
+              assert f'pl-staging-pl-app-002-{ed}-' in sw
+          for p in (root/'sg/preview').glob('pl-app-002*.mjs'):
+              assert not re.search(r'createDiagnostic|r8-local|r8-fixtures|DIAGNOSTIC_FAMILY_ID|"diagnostics"\s*:',p.read_text(),re.I),p
+          assert not any(p.name=='qa' or 'r8-local' in p.name or 'r8-fixtures' in p.name for p in root.rglob('*'))
+          (root/'index.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Pocket LaoShi PL-APP-002 owner QA</title><h1>Pocket LaoShi — owner QA</h1><p>Draft synthetic test data only. No real learner data, pilot or production.</p><p><a href="sg/preview/">Singapore preview</a></p><p><a href="th/preview/">Thailand preview</a></p><p>SG: 91f27e629dbff7822bfedea012d13e9c0212d8ed</p><p>TH: 5b552e58be043567725f8eb234a8855f893c147b</p></html>')
+          PY
+          find "$root" -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {migrationKeys} from './site/pl-app-002-owner-preview/shared/progress-migration.mjs';
+          import {HISTORY_KEY as SG} from './site/pl-app-002-owner-preview/shared/sg-session.mjs';
+          import {HISTORY_KEY as TH} from './site/pl-app-002-owner-preview/shared/thai-practice.mjs';
+          import {listFamilies} from './site/pl-app-002-owner-preview/sg/preview/pl-app-002-adapter.mjs';
+          import {POOL} from './site/pl-app-002-owner-preview/th/preview/pl-app-002-pool.mjs';
+          import {validatePool,poolItems} from './site/pl-app-002-owner-preview/th/preview/pl-app-002-core.mjs';
+          assert.equal(SG,'pocket-laoshi-staging-pl-app-002-sg-history');
+          assert.equal(TH,'pocket-laoshi-staging-pl-app-002-th-v2-draft-progress');
+          assert.equal(migrationKeys('/pocket-laoshi-staging/pl-app-002-owner-preview/sg/preview/','sg-p6-maths'),null);
+          assert.equal(migrationKeys('/pocket-laoshi-staging/pl-app-002-owner-preview/th/preview/','th-p3-maths'),null);
+          assert.equal(listFamilies().length,2);
+          assert.equal(poolItems(validatePool(POOL)).size,400);
+          console.log('PL-APP-002 staged synthetic asset and isolation checks PASS');
+          JS
+          sha256sum -c preserved-pl-app-002.sha256
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
