@@ -1086,6 +1086,29 @@ jobs:
           JS
           sha256sum -c preserved-v03532.sha256
           find site/v03532 -type f \( -name '*.mjs' -o -name '*.js' \) -exec node --check {} \;
+      - name: Checkout the owner-preview sources from this staging revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: pl-app-001-owner-source
+          persist-credentials: false
+      - name: Add isolated PL-APP-001 owner preview without altering existing routes
+        run: |
+          set -euo pipefail
+          src=pl-app-001-owner-source/pl-app-001-owner-preview
+          dst=site/pl-app-001-owner-preview
+          test -d "$src"
+          test ! -e "$dst"
+          find site -type f -print0 | sort -z | xargs -0 sha256sum > preserved-pl-app-001.sha256
+          mkdir -p "$dst/sg" "$dst/th"
+          cp "$src/index.html" "$dst/index.html"
+          for ed in sg th; do
+            for file in index.html styles.css app.mjs core.mjs edition.mjs fixtures.mjs; do
+              cp "$src/$ed/$file" "$dst/$ed/$file"
+            done
+            for file in "$dst/$ed/"*.mjs; do node --check "$file"; done
+          done
+          sha256sum -c preserved-pl-app-001.sha256
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
